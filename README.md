@@ -1,4 +1,4 @@
-# 옥토디자인 · Octo Design
+# 빠릿디자인 · BBARIT Design
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Platform: macOS](https://img.shields.io/badge/Platform-macOS%20(Apple%20Silicon)-black)](#)
@@ -10,7 +10,7 @@
 
 > Claude Design 의 워크플로우를 오픈소스로 재현한 프로젝트. API 키를 직접 보관하지 않고, 각 AI 의 공식 CLI 인증(OAuth) 을 그대로 위임합니다.
 
-![screenshot placeholder](https://via.placeholder.com/1280x720/a855f7/ffffff?text=OctoDesign)
+![screenshot placeholder](https://via.placeholder.com/1280x720/a855f7/ffffff?text=BBARIT Design)
 
 ---
 
@@ -29,7 +29,7 @@
 Claude Design 의 디자이너 지침(카드뉴스 vs 덱 구분, AI slop 회피, React+Babel 버전 고정, 스케일 규칙 등)을 **세션 첫 메시지에 자동 주입**. 🎨 토글로 ON/OFF.
 
 ### 📁 프로젝트 기반 워크스페이스
-- 기본 위치: `~/Documents/옥토디자인/<프로젝트명>/`
+- 기본 위치: `~/Documents/빠릿디자인/<프로젝트명>/`
 - `＋ 새 세션` → 자동으로 타임스탬프 프로젝트 생성 (1 채팅 = 1 프로젝트)
 - 프로젝트별 채팅 기록 자동 저장 (`.octo/chat.json`)
 - 버전 스냅샷 (`.kimi-versions/`)
@@ -59,7 +59,7 @@ Claude Design 의 디자이너 지침(카드뉴스 vs 덱 구분, AI slop 회피
 ## 📥 설치
 
 ### 바이너리 (권장)
-[Releases](https://github.com/johunsang/octo-design/releases/latest) 에서 `옥토디자인_*.dmg` 다운로드 → 실행 → Applications 로 드래그.
+[Releases](https://github.com/bbarit/design/releases/latest) 에서 `빠릿디자인_*.dmg` 다운로드 → 실행 → Applications 로 드래그.
 
 > macOS 최초 실행 시 공증되지 않은 앱 경고가 뜰 수 있습니다. 시스템 환경설정 → 개인정보 보호 및 보안 → "확인 없이 열기" 로 해제.
 
@@ -74,15 +74,15 @@ Claude Design 의 디자이너 지침(카드뉴스 vs 덱 구분, AI slop 회피
 
 #### 빌드
 ```bash
-git clone https://github.com/johunsang/octo-design.git
+git clone https://github.com/bbarit/design.git
 cd octo-design
 cd app && npm install && cd ..
 cd app && npx tauri build --target aarch64-apple-darwin
 ```
 
 결과물:
-- `app/target/aarch64-apple-darwin/release/bundle/macos/옥토디자인.app`
-- `app/target/aarch64-apple-darwin/release/bundle/dmg/옥토디자인_*.dmg`
+- `app/target/aarch64-apple-darwin/release/bundle/macos/빠릿디자인.app`
+- `app/target/aarch64-apple-darwin/release/bundle/dmg/빠릿디자인_*.dmg`
 
 #### 개발 모드
 ```bash
@@ -122,7 +122,7 @@ cd app && cargo run
 ## 🏗️ 아키텍처
 
 ```
-옥토디자인.app (Tauri 2, Rust + HTML/CSS/JS)
+빠릿디자인.app (Tauri 2, Rust + HTML/CSS/JS)
  ├─ kimi-code (CLI 라이브러리)
  │   ├─ 로컬 프리뷰 서버 (axum + notify 핫리로드)
  │   ├─ HTML → PNG/PDF 변환 (headless Chrome)
@@ -180,7 +180,7 @@ cd app && cargo run
 ## 🔧 문제 해결
 
 ### 앱에 "개발자를 확인할 수 없음" 경고
-공증(notarization) 미진행 상태로 배포된 DMG 입니다. `xattr -dr com.apple.quarantine ~/Applications/옥토디자인.app` 또는 설정 → 개인정보 보호 및 보안에서 허용.
+공증(notarization) 미진행 상태로 배포된 DMG 입니다. `xattr -dr com.apple.quarantine ~/Applications/빠릿디자인.app` 또는 설정 → 개인정보 보호 및 보안에서 허용.
 
 ### "kimi CLI 를 찾을 수 없습니다"
 CLI 설치 후 `~/.local/bin/` · `/usr/local/bin/` · `/opt/homebrew/bin/` 중 하나에 있어야 합니다.
@@ -197,7 +197,7 @@ Google Chrome 이 설치되어 있어야 합니다 (`/Applications/Google Chrome
 
 ## 🔑 키워드 (SEO)
 
-Tauri 로컬 AI 디자인 도구, macOS 데스크탑 AI 디자이너, Kimi Code 랩퍼, Claude Code 디자인, Codex CLI 디자인, 한국어 카드뉴스 AI, HTML 카드뉴스 자동생성, 슬라이드덱 AI, Claude Design 오픈소스, 로컬 퍼스트 AI, API 키 없이 Claude 사용, OAuth 기반 AI 앱, 옥토디자인 OctoDesign, Tauri Korean AI app, local-first AI design tool.
+Tauri 로컬 AI 디자인 도구, macOS 데스크탑 AI 디자이너, Kimi Code 랩퍼, Claude Code 디자인, Codex CLI 디자인, 한국어 카드뉴스 AI, HTML 카드뉴스 자동생성, 슬라이드덱 AI, Claude Design 오픈소스, 로컬 퍼스트 AI, API 키 없이 Claude 사용, OAuth 기반 AI 앱, 빠릿디자인 BBARIT Design, Tauri Korean AI app, local-first AI design tool.
 
 ---
 
@@ -214,4 +214,4 @@ MIT License — [LICENSE](./LICENSE)
 
 ## 🤝 기여
 
-PR 환영. 이슈·피드백: [GitHub Issues](https://github.com/johunsang/octo-design/issues)
+PR 환영. 이슈·피드백: [GitHub Issues](https://github.com/bbarit/design/issues)

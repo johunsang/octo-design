@@ -1146,7 +1146,7 @@ fn app_workspace_root() -> PathBuf {
     let base = dirs::document_dir()
         .or_else(dirs::home_dir)
         .unwrap_or_else(|| PathBuf::from("."));
-    let root = base.join("옥토디자인");
+    let root = base.join("빠릿디자인");
     let _ = std::fs::create_dir_all(&root);
     root
 }

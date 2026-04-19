@@ -2,7 +2,7 @@
 name = "kimi-app"
 version = "0.1.0"
 edition = "2021"
-description = "옥토디자인 — Kimi CLI wrapper (Tauri)"
+description = "빠릿디자인 — Kimi CLI wrapper (Tauri)"
 
 [[bin]]
 name = "kimi-app"
