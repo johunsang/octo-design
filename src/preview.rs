@@ -17,6 +17,31 @@ const INJECT_SCRIPT: &str = r#"<script>
   function isDeck() {
     return !!document.querySelector("deck-stage");
   }
+  // ?slide=N 쿼리로 특정 슬라이드로 이동 (export_slides_images 용)
+  function applySlideParam() {
+    const m = location.search.match(/[?&]slide=(\d+)/);
+    if (!m) return;
+    const idx = parseInt(m[1], 10);
+    const deck = document.querySelector("deck-stage");
+    if (deck && typeof deck.goToSlide === "function") {
+      deck.goToSlide(idx);
+      return;
+    }
+    // 일반 <section> 스택 문서: 해당 section 만 보이게
+    const sections = document.querySelectorAll("body > section, deck-stage > section");
+    if (sections.length > idx) {
+      sections.forEach((s, i) => {
+        if (i === idx) {
+          s.style.display = "";
+          s.scrollIntoView({ behavior: "instant", block: "start" });
+        } else {
+          s.style.display = "none";
+        }
+      });
+    }
+  }
+  document.addEventListener("DOMContentLoaded", applySlideParam);
+  window.addEventListener("load", applySlideParam);
   // Auto-height postMessage to parent (skip for full-screen deck layouts)
   function post() {
     if (isDeck()) {

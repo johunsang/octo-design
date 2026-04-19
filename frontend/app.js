@@ -254,7 +254,62 @@ function updateExportButtons() {
   btnVersion.disabled = !hasFile;
   const btnOW = document.getElementById("btnOpenWindow");
   if (btnOW) btnOW.disabled = !viewable;
+  const btnES = document.getElementById("btnExportSlides");
+  if (btnES) btnES.disabled = !htmlFile;
+  const btnEP = document.getElementById("btnExportPptx");
+  if (btnEP) btnEP.disabled = !htmlFile;
 }
+
+async function chooseFolder(defaultPath, title = "폴더 선택") {
+  const dialog = window.__TAURI__ && window.__TAURI__.dialog;
+  if (dialog && dialog.open) {
+    try {
+      return await dialog.open({ directory: true, defaultPath, title });
+    } catch { return null; }
+  }
+  return await askInput(title, "폴더 경로:", defaultPath);
+}
+
+document.getElementById("btnExportSlides")?.addEventListener("click", async () => {
+  if (!currentFile || !/\.html?$/i.test(currentFile)) return;
+  const baseName = currentFile.replace(/\.html?$/i, "");
+  const defaultDir = (await invoke("get_workspace_root")) + "/" + baseName + "_slides";
+  const dir = await chooseFolder(defaultDir, "슬라이드 저장 폴더");
+  if (!dir) return;
+  try {
+    showThinking("슬라이드 렌더링 중…");
+    const saved = await invoke("export_slides_images", {
+      inputPath: currentFile,
+      outputDir: dir,
+      format: "png",
+    });
+    hideThinking();
+    addMessage("assistant", `✓ ${saved.length}장 저장 (${dir})`);
+  } catch (e) {
+    hideThinking();
+    addMessage("error", "슬라이드 저장 실패: " + e);
+  }
+});
+
+document.getElementById("btnExportPptx")?.addEventListener("click", async () => {
+  if (!currentFile || !/\.html?$/i.test(currentFile)) return;
+  const baseName = currentFile.replace(/\.html?$/i, "") + ".pptx";
+  const defaultPath = (await invoke("get_workspace_root")) + "/" + baseName;
+  const out = await saveDialog(defaultPath, "PPTX", ["pptx"]);
+  if (!out) return;
+  try {
+    showThinking("PPTX 생성 중…");
+    const result = await invoke("export_html_pptx", {
+      inputPath: currentFile,
+      outputPath: out,
+    });
+    hideThinking();
+    addMessage("assistant", `✓ PPTX 저장: ${result}`);
+  } catch (e) {
+    hideThinking();
+    addMessage("error", "PPTX 실패: " + e);
+  }
+});
 
 document.getElementById("btnOpenWindow")?.addEventListener("click", async () => {
   if (!currentFile) return;

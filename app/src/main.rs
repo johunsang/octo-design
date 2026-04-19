@@ -599,8 +599,13 @@ async fn export_screenshot(
         root.join(&input_path)
     };
     let output = PathBuf::from(&output_path);
-    let w = width.unwrap_or(1280);
-    let h = height.unwrap_or(800);
+    // 우선순위: 명시적 인자 > HTML 에서 감지된 크기 > 기본값
+    let (dw, dh) = std::fs::read_to_string(&input)
+        .ok()
+        .and_then(|s| detect_slide_size(&s))
+        .unwrap_or((1920, 1200));
+    let w = width.unwrap_or(dw);
+    let h = height.unwrap_or(dh);
 
     let ext = output
         .extension()
@@ -808,6 +813,151 @@ async fn export_pdf(
     Ok(output.display().to_string())
 }
 
+/// HTML 의 <deck-stage width height> 또는 <section> 레이아웃에서 슬라이드 크기 추출
+fn detect_slide_size(html: &str) -> Option<(u32, u32)> {
+    let re = regex::Regex::new(r#"(?i)<deck-stage[^>]*width\s*=\s*"(\d+)"[^>]*height\s*=\s*"(\d+)""#).ok()?;
+    if let Some(cap) = re.captures(html) {
+        let w: u32 = cap.get(1)?.as_str().parse().ok()?;
+        let h: u32 = cap.get(2)?.as_str().parse().ok()?;
+        return Some((w, h));
+    }
+    let re2 = regex::Regex::new(r#"(?i)\.card\s*\{[^}]*width\s*:\s*(\d+)px[^}]*height\s*:\s*(\d+)px"#).ok()?;
+    if let Some(cap) = re2.captures(html) {
+        let w: u32 = cap.get(1)?.as_str().parse().ok()?;
+        let h: u32 = cap.get(2)?.as_str().parse().ok()?;
+        return Some((w, h));
+    }
+    None
+}
+
+/// HTML 파일의 각 <section> 을 순회하며 별도 이미지로 렌더
+/// deck_stage 기반 덱을 슬라이드별로 나눠서 저장할 때 사용
+#[tauri::command]
+async fn export_slides_images(
+    input_path: String,
+    output_dir: String,
+    format: String, // "png" | "jpg"
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<String>, String> {
+    let root = state.work_dir.lock().unwrap().clone();
+    let input = if std::path::Path::new(&input_path).is_absolute() {
+        PathBuf::from(&input_path)
+    } else {
+        root.join(&input_path)
+    };
+    let html = std::fs::read_to_string(&input).map_err(|e| e.to_string())?;
+    let (w, h) = detect_slide_size(&html).unwrap_or((1920, 1080));
+
+    // section 개수 카운트
+    let section_re = regex::Regex::new(r#"(?i)<section\b"#).map_err(|e| e.to_string())?;
+    let count = section_re.find_iter(&html).count();
+    if count == 0 {
+        return Err("HTML 에 <section> 이 없습니다".into());
+    }
+
+    let out_dir = PathBuf::from(&output_dir);
+    std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+
+    let preview_url = state
+        .preview_url
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or_else(|| "프리뷰 서버가 실행 중이지 않습니다".to_string())?;
+    let rel = input.strip_prefix(&root).unwrap_or(&input).to_string_lossy().to_string();
+
+    let mut saved = Vec::new();
+    for i in 0..count {
+        // URL fragment 로 슬라이드 인덱스 전달 — deck_stage 가 해석하거나 JS 로 직접 indexing
+        let url = format!(
+            "{}/{}?slide={}",
+            preview_url.trim_end_matches('/'),
+            url_encode_path(&rel),
+            i
+        );
+        let out_name = format!("slide_{:02}.{}", i + 1, format);
+        let out_path = out_dir.join(&out_name);
+        let png_tmp = if format == "jpg" || format == "jpeg" {
+            out_path.with_extension("png")
+        } else {
+            out_path.clone()
+        };
+        kimi_code::export::screenshot_url(&url, &png_tmp, w, h)
+            .map_err(|e| format!("슬라이드 {}: {}", i + 1, e))?;
+        if format == "jpg" || format == "jpeg" {
+            let img = image::ImageReader::open(&png_tmp)
+                .map_err(|e| e.to_string())?
+                .decode()
+                .map_err(|e| e.to_string())?;
+            img.save(&out_path).map_err(|e| e.to_string())?;
+            let _ = std::fs::remove_file(&png_tmp);
+        }
+        saved.push(out_path.display().to_string());
+    }
+    Ok(saved)
+}
+
+/// HTML 의 각 슬라이드를 렌더해서 PPTX 로 묶어 내보냄
+#[tauri::command]
+async fn export_html_pptx(
+    input_path: String,
+    output_path: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<String, String> {
+    let root = state.work_dir.lock().unwrap().clone();
+    let input = if std::path::Path::new(&input_path).is_absolute() {
+        PathBuf::from(&input_path)
+    } else {
+        root.join(&input_path)
+    };
+    let html = std::fs::read_to_string(&input).map_err(|e| e.to_string())?;
+    let (w, h) = detect_slide_size(&html).unwrap_or((1920, 1080));
+
+    // 임시 디렉토리에 슬라이드 렌더
+    let tmp = std::env::temp_dir().join(format!(
+        "octo-pptx-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0)
+    ));
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+
+    let section_re = regex::Regex::new(r#"(?i)<section\b"#).map_err(|e| e.to_string())?;
+    let count = section_re.find_iter(&html).count();
+    if count == 0 {
+        return Err("HTML 에 <section> 이 없습니다".into());
+    }
+
+    let preview_url = state
+        .preview_url
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or_else(|| "프리뷰 서버가 실행 중이지 않습니다".to_string())?;
+    let rel = input.strip_prefix(&root).unwrap_or(&input).to_string_lossy().to_string();
+
+    let mut images: Vec<PathBuf> = Vec::new();
+    for i in 0..count {
+        let url = format!(
+            "{}/{}?slide={}",
+            preview_url.trim_end_matches('/'),
+            url_encode_path(&rel),
+            i
+        );
+        let p = tmp.join(format!("slide_{:02}.png", i + 1));
+        kimi_code::export::screenshot_url(&url, &p, w, h).map_err(|e| e.to_string())?;
+        images.push(p);
+    }
+
+    let output = PathBuf::from(&output_path);
+    let w_emu = (w as i64) * 9525;
+    let h_emu = (h as i64) * 9525;
+    kimi_code::pptx::build(&images, &output, w_emu, h_emu).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_dir_all(&tmp);
+    Ok(output.display().to_string())
+}
+
 #[tauri::command]
 async fn open_preview_window(
     path: String,
@@ -869,16 +1019,18 @@ async fn export_project_images(
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let file = std::fs::File::create(&out).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipWriter::new(file);
-    let opts = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
-    let mut count = 0usize;
+
+    // 먼저 포함할 파일을 수집
+    let mut included: Vec<PathBuf> = Vec::new();
     for entry in walkdir::WalkDir::new(&root)
         .into_iter()
         .filter_entry(|e| {
             let name = e.file_name().to_string_lossy();
-            !name.starts_with('.') && name != "target" && name != "node_modules"
+            !name.starts_with('.')
+                && name != "target"
+                && name != "node_modules"
+                && name != ".kimi-versions"
+                && name != ".octo"
         })
         .filter_map(|e| e.ok())
     {
@@ -891,18 +1043,37 @@ async fn export_project_images(
             .and_then(|e| e.to_str())
             .map(|s| s.to_lowercase())
             .unwrap_or_default();
-        if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "bmp") {
+        // 디자인 관련 파일 (이미지 + HTML/CSS/JS + 폰트 + PDF)
+        let is_asset = matches!(
+            ext.as_str(),
+            "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "bmp" | "ico"
+                | "html" | "htm" | "css" | "js" | "mjs" | "jsx" | "ts" | "tsx"
+                | "json" | "md" | "txt"
+                | "pdf" | "woff" | "woff2" | "ttf" | "otf"
+        );
+        if !is_asset {
             continue;
         }
+        included.push(path.to_path_buf());
+    }
+
+    if included.is_empty() {
+        return Err("프로젝트에 내보낼 파일이 없습니다.".into());
+    }
+
+    let file = std::fs::File::create(&out).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipWriter::new(file);
+    let opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for path in &included {
         let rel = path.strip_prefix(&root).unwrap_or(path);
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-        zip.start_file(rel.to_string_lossy(), opts)
-            .map_err(|e| e.to_string())?;
+        let name = rel.to_string_lossy().replace('\\', "/");
+        zip.start_file(&name, opts).map_err(|e| e.to_string())?;
         zip.write_all(&bytes).map_err(|e| e.to_string())?;
-        count += 1;
     }
     zip.finish().map_err(|e| e.to_string())?;
-    Ok(format!("{} ({}개)", out.display(), count))
+    Ok(format!("{} ({}개 파일)", out.display(), included.len()))
 }
 
 #[tauri::command]
@@ -967,6 +1138,8 @@ fn main() {
             open_path,
             export_project_images,
             open_preview_window,
+            export_slides_images,
+            export_html_pptx,
             set_preset_enabled,
             get_preset_text,
             export_screenshot,
