@@ -1,0 +1,45 @@
+# Claude Code local files
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Rust
+/target
+**/target
+Cargo.lock
+
+# Node
+node_modules/
+package-lock.json
+
+# Tauri generated
+/app/gen/schemas
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# Logs
+*.log
+
+# Env
+.env
+.env.local
+
+# Build artifacts
+/release-files/
+*.dmg
+*.app.zip
+
+# User workspace (do not commit sample projects)
+/demo/

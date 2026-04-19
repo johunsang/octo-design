@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>옥토디자인 · AI 디자인 스튜디오</title>
+<meta name="description" content="Kimi · Claude · Codex CLI 기반 로컬 AI 디자인 데스크탑 앱. 카드뉴스·슬라이드덱·인포그래픽을 채팅으로 만들고 PNG/PDF 로 내보냅니다."/>
+<meta name="keywords" content="옥토디자인,OctoDesign,AI 디자인,카드뉴스,슬라이드덱,Kimi,Claude Code,Codex,Tauri"/>
+<link rel="stylesheet" href="app.css"/>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img class="logo" src="logo.svg" alt="Octo Design"/>
+      <div>
+        <div class="title">옥토디자인</div>
+        <div class="sub" id="statusLine">상태 확인 중…</div>
+      </div>
+    </div>
+    <div class="actions">
+      <select id="agentSelect" class="ghost agent-select" title="에이전트 선택"></select>
+      <div class="icon-bar">
+        <button id="btnDownloadAll" class="icon-btn" title="프로젝트 이미지 전체 ZIP 다운로드">📦</button>
+        <button id="btnReload" class="icon-btn" title="새로고침">↻</button>
+        <button id="btnNewSession" class="icon-btn" title="새 세션">＋</button>
+        <button id="btnLogin" class="icon-btn" title="로그인">🔑</button>
+      </div>
+      <button id="btnPreset" style="display:none"></button>
+      <button id="btnPreview" style="display:none"><span id="previewIcon"></span></button>
+      <button id="btnWorkDir" style="display:none" title=""><span id="wdLabel"></span></button>
+      <button id="btnCaptureUrl" style="display:none"></button>
+      <span id="presetLabel" style="display:none"></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="tree">
+      <div class="tree-head">
+        <span>프로젝트</span>
+        <div style="display:flex; gap:4px;">
+          <button id="btnRefreshAll" class="mini" title="목록 새로고침">↻</button>
+          <button id="btnNewProject" class="mini" title="새 프로젝트">＋</button>
+        </div>
+      </div>
+      <div id="projectList" class="proj-list"></div>
+      <div class="tree-head">
+        <span>파일</span>
+        <button id="btnRefresh" class="mini" title="새로고침">↻</button>
+      </div>
+      <div id="fileTree" class="tree-body"></div>
+    </aside>
+
+    <section class="workspace">
+      <div class="tabs">
+        <button class="tab" data-pane="editor">코드</button>
+        <button class="tab active" data-pane="preview">디자인</button>
+        <div class="tab-meta" id="tabMeta">(파일 선택 안 됨)</div>
+        <div class="export-group">
+          <button id="btnExportPng" class="small" disabled>PNG</button>
+          <button id="btnExportJpg" class="small" disabled>JPG</button>
+          <button id="btnExportPdf" class="small" disabled>PDF</button>
+          <button id="btnVersion" class="small" disabled title="버전 스냅샷">버전</button>
+          <button id="btnOpenWindow" class="small" disabled title="새 창에서 열기">⛶</button>
+          <button id="btnExportHtml" style="display:none"></button>
+        </div>
+        <button id="btnSave" class="primary small" disabled>저장</button>
+      </div>
+      <div class="pane" id="paneEditor">
+        <div id="editor"></div>
+      </div>
+      <div class="pane active" id="panePreview">
+        <div class="preview-toolbar">
+          <div class="size-group" id="sizeGroup">
+            <button class="size-btn" data-w="375" data-h="667" data-label="Mobile">📱 375</button>
+            <button class="size-btn" data-w="667" data-h="375" data-label="Mobile L">📱↔ 667</button>
+            <button class="size-btn" data-w="768" data-h="1024" data-label="Tablet">📱 768</button>
+            <button class="size-btn" data-w="1280" data-h="800" data-label="Laptop">💻 1280</button>
+            <button class="size-btn active" data-w="0" data-h="0" data-label="Fit">⤢ 전체</button>
+          </div>
+          <div class="preview-meta" id="previewMeta">—</div>
+          <button id="btnFullscreen" class="small" title="크게 보기 (다시 누르면 닫힘)">⛶ 확대</button>
+        </div>
+        <div class="preview-stage" id="previewStage">
+          <div class="preview-device" id="previewDevice">
+            <iframe id="previewFrame" src="about:blank" scrolling="yes"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="chat-panel">
+      <div id="chat" class="chat">
+        <div class="empty">
+          <div class="empty-icon">◇</div>
+          <div class="empty-title">무엇을 디자인할까요?</div>
+          <div class="empty-sub">카드, 포스터, 인포그래픽, 썸네일…<br/>대화로 요청해보세요.</div>
+        </div>
+      </div>
+      <div class="composer">
+        <textarea id="input" rows="1" placeholder="메시지 (Enter 전송)"></textarea>
+        <button id="btnSend" class="primary">보내기</button>
+      </div>
+    </aside>
+  </main>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/dracula.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/xml/xml.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/css/css.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/jsx/jsx.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/markdown/markdown.min.js"></script>
+
+  <!-- 공용 입력 다이얼로그 -->
+  <dialog id="inputDialog" class="modal">
+    <form method="dialog" class="modal-body" id="inputDialogForm">
+      <h2 id="inputDialogTitle">입력</h2>
+      <label>
+        <span id="inputDialogLabel">값</span>
+        <input type="text" id="inputDialogField" autocomplete="off"/>
+      </label>
+      <div class="modal-actions">
+        <button value="cancel" class="ghost">취소</button>
+        <button value="ok" class="primary">확인</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 로그인 터미널 다이얼로그 -->
+  <dialog id="loginDialog" class="modal login-modal">
+    <div class="modal-body" style="gap: 12px;">
+      <h2 id="loginDialogTitle">로그인</h2>
+      <pre id="loginLog" class="login-log"></pre>
+      <div class="login-input-row">
+        <input type="text" id="loginInput" placeholder="코드나 응답을 입력하세요 (Enter)" autocomplete="off"/>
+        <button id="loginSendBtn" class="primary small">전송</button>
+      </div>
+      <div class="modal-actions">
+        <button id="loginCancelBtn" class="ghost">취소 / 닫기</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 공용 확인 다이얼로그 -->
+  <dialog id="confirmDialog" class="modal">
+    <form method="dialog" class="modal-body">
+      <h2 id="confirmDialogTitle">확인</h2>
+      <p id="confirmDialogMessage" style="color: var(--text-dim); margin:0;"></p>
+      <div class="modal-actions">
+        <button value="no" class="ghost">취소</button>
+        <button value="yes" class="primary">확인</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

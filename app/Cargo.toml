@@ -1,0 +1,27 @@
+[package]
+name = "kimi-app"
+version = "0.1.0"
+edition = "2021"
+description = "옥토디자인 — Kimi CLI wrapper (Tauri)"
+
+[[bin]]
+name = "kimi-app"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+url = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+tokio-util = { version = "0.7", features = ["io"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+walkdir = "2"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "5"
+kimi-code = { path = ".." }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
