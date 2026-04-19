@@ -216,6 +216,61 @@ async fn get_workspace_root() -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn rename_project(
+    old_name: String,
+    new_name: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<Project, String> {
+    let new_name = new_name.trim();
+    if new_name.is_empty() {
+        return Err("새 이름이 비어있습니다".into());
+    }
+    let invalid: &[char] = &['/', '\\', ':', '?', '*', '"', '<', '>', '|'];
+    if new_name.chars().any(|c| invalid.contains(&c)) {
+        return Err("파일명에 사용할 수 없는 문자 포함".into());
+    }
+    let root = app_workspace_root();
+    let old_path = root.join(&old_name);
+    let new_path = root.join(new_name);
+    if !old_path.exists() {
+        return Err("원본 프로젝트를 찾을 수 없습니다".into());
+    }
+    if new_path.exists() {
+        return Err("같은 이름의 프로젝트가 이미 있습니다".into());
+    }
+    std::fs::rename(&old_path, &new_path).map_err(|e| e.to_string())?;
+    // 현재 작업 디렉토리가 그 프로젝트면 업데이트
+    let mut wd = state.work_dir.lock().unwrap();
+    if *wd == old_path {
+        *wd = new_path.clone();
+    }
+    Ok(Project {
+        name: new_name.to_string(),
+        path: new_path.display().to_string(),
+    })
+}
+
+#[tauri::command]
+async fn delete_project(
+    name: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), String> {
+    let root = app_workspace_root();
+    let target = root.join(&name);
+    if !target.exists() || !target.is_dir() {
+        return Err("프로젝트를 찾을 수 없습니다".into());
+    }
+    std::fs::remove_dir_all(&target).map_err(|e| e.to_string())?;
+    // 현재 작업 디렉토리가 삭제된 프로젝트면 루트로 이동
+    let mut wd = state.work_dir.lock().unwrap();
+    if *wd == target {
+        *wd = root;
+        state.session_id.lock().unwrap().take();
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn list_workspace(state: tauri::State<'_, AppState>) -> Result<Vec<FileEntry>, String> {
     let root = state.work_dir.lock().unwrap().clone();
     list_dir_flat(&root, &root, 4, &mut Vec::new())
@@ -1122,6 +1177,8 @@ fn main() {
             new_session,
             list_projects,
             create_project,
+            rename_project,
+            delete_project,
             get_workspace_root,
             list_workspace,
             read_workspace_file,

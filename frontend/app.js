@@ -144,34 +144,104 @@ function resetProjectView(welcomeTitle, welcomeSub) {
   switchTab("editor");
 }
 
+let projectSearchQuery = "";
+let cachedProjects = [];
+
 async function refreshProjects() {
   try {
-    const projects = await invoke("list_projects");
-    const currentWd = btnWorkDir.title;
-    projectList.innerHTML = "";
-    if (projects.length === 0) {
-      projectList.innerHTML = `<div style="padding: 10px 12px; font-size:11.5px; color: var(--text-dim);">＋ 버튼으로 새 프로젝트를 만드세요</div>`;
-      return;
-    }
-    for (const p of projects) {
-      const el = document.createElement("div");
-      el.className = "proj-entry" + (currentWd === p.path ? " active" : "");
-      el.textContent = p.name;
-      el.title = p.path;
-      el.addEventListener("click", async () => {
-        await invoke("set_work_dir", { path: p.path });
-        resetProjectView(p.name, "이 프로젝트에서 작업합니다.");
-        await refreshStatus();
-        await refreshProjects();
-        await refreshTree();
-        await loadChatHistory();
-      });
-      projectList.appendChild(el);
-    }
+    cachedProjects = await invoke("list_projects");
+    renderProjects();
   } catch (e) {
     projectList.innerHTML = `<div style="padding:10px; color: var(--text-dim); font-size:11px;">${e}</div>`;
   }
 }
+
+function renderProjects() {
+  const currentWd = (btnWorkDir.title || "").split("\n").pop();
+  projectList.innerHTML = "";
+  const q = projectSearchQuery.trim().toLowerCase();
+  const list = q
+    ? cachedProjects.filter((p) => p.name.toLowerCase().includes(q))
+    : cachedProjects;
+  if (list.length === 0) {
+    projectList.innerHTML = `<div style="padding: 10px 12px; font-size:11.5px; color: var(--text-dim);">${
+      q ? "검색 결과 없음" : "＋ 버튼으로 새 프로젝트를 만드세요"
+    }</div>`;
+    return;
+  }
+  for (const p of list) {
+    const el = document.createElement("div");
+    const isActive = currentWd === p.path;
+    el.className = "proj-entry" + (isActive ? " active" : "");
+    const label = document.createElement("span");
+    label.textContent = p.name;
+    label.style.cursor = "pointer";
+    label.style.display = "inline-block";
+    label.style.maxWidth = "calc(100% - 50px)";
+    label.style.overflow = "hidden";
+    label.style.textOverflow = "ellipsis";
+    label.style.whiteSpace = "nowrap";
+    label.style.verticalAlign = "middle";
+    label.title = p.path;
+    label.addEventListener("click", async () => {
+      await invoke("set_work_dir", { path: p.path });
+      resetProjectView(p.name, "이 프로젝트에서 작업합니다.");
+      await refreshStatus();
+      await refreshProjects();
+      await refreshTree();
+      await loadChatHistory();
+    });
+    el.appendChild(label);
+
+    const actions = document.createElement("div");
+    actions.className = "proj-actions";
+    const renameBtn = document.createElement("button");
+    renameBtn.className = "proj-action-btn";
+    renameBtn.textContent = "✎";
+    renameBtn.title = "이름 변경";
+    renameBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const newName = await askInput("프로젝트 이름 변경", "새 이름:", p.name);
+      if (!newName || newName === p.name) return;
+      try {
+        await invoke("rename_project", { oldName: p.name, newName });
+        await refreshProjects();
+        await refreshStatus();
+      } catch (err) {
+        addMessage("error", "이름 변경 실패: " + err);
+      }
+    });
+    const delBtn = document.createElement("button");
+    delBtn.className = "proj-action-btn";
+    delBtn.textContent = "🗑";
+    delBtn.title = "삭제";
+    delBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!(await askConfirm("삭제", `"${p.name}" 프로젝트를 삭제할까요?\n(폴더 · 채팅 기록 · 스냅샷 모두 지워집니다)`))) return;
+      try {
+        await invoke("delete_project", { name: p.name });
+        if (isActive) {
+          resetProjectView("프로젝트 선택", "좌측에서 프로젝트를 선택하거나 ＋ 로 새 프로젝트를 만드세요.");
+        }
+        await refreshProjects();
+        await refreshStatus();
+        await refreshTree();
+      } catch (err) {
+        addMessage("error", "삭제 실패: " + err);
+      }
+    });
+    actions.appendChild(renameBtn);
+    actions.appendChild(delBtn);
+    el.appendChild(actions);
+
+    projectList.appendChild(el);
+  }
+}
+
+document.getElementById("projectSearch")?.addEventListener("input", (e) => {
+  projectSearchQuery = e.target.value;
+  renderProjects();
+});
 
 // File tree
 async function refreshTree() {
