@@ -10,7 +10,7 @@
 
 > Claude Design 의 워크플로우를 오픈소스로 재현한 프로젝트. API 키를 직접 보관하지 않고, 각 AI 의 공식 CLI 인증(OAuth) 을 그대로 위임합니다.
 
-![screenshot placeholder](https://via.placeholder.com/1280x720/a855f7/ffffff?text=OctoDesign)
+![옥토디자인 스크린샷 — 한국의 역사 카드뉴스](docs/screenshots/main.png)
 
 ---
 
