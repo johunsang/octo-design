@@ -173,17 +173,9 @@ function renderProjects() {
     const el = document.createElement("div");
     const isActive = currentWd === p.path;
     el.className = "proj-entry" + (isActive ? " active" : "");
-    const label = document.createElement("span");
-    label.textContent = p.name;
-    label.style.cursor = "pointer";
-    label.style.display = "inline-block";
-    label.style.maxWidth = "calc(100% - 50px)";
-    label.style.overflow = "hidden";
-    label.style.textOverflow = "ellipsis";
-    label.style.whiteSpace = "nowrap";
-    label.style.verticalAlign = "middle";
-    label.title = p.path;
-    label.addEventListener("click", async () => {
+    el.title = p.path;
+    el.style.paddingRight = "56px";
+    el.addEventListener("click", async () => {
       await invoke("set_work_dir", { path: p.path });
       resetProjectView(p.name, "이 프로젝트에서 작업합니다.");
       await refreshStatus();
@@ -191,6 +183,13 @@ function renderProjects() {
       await refreshTree();
       await loadChatHistory();
     });
+    const label = document.createElement("span");
+    label.textContent = p.name;
+    label.style.display = "block";
+    label.style.overflow = "hidden";
+    label.style.textOverflow = "ellipsis";
+    label.style.whiteSpace = "nowrap";
+    label.style.pointerEvents = "none";
     el.appendChild(label);
 
     const actions = document.createElement("div");
